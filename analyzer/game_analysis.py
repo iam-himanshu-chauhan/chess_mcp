@@ -6,20 +6,36 @@ import chess.pgn
 from .engine import analyze_board, score_cp, format_score
 from .grading import classify_move, estimate_accuracy
 
+MATE_SCORE = 100000
+
+
+def _terminal_score(board, perspective):
+    """Return a mate-scale score from perspective for a finished position."""
+    outcome = board.outcome(claim_draw=False)
+    if outcome is None:
+        return None
+    if outcome.winner is None:
+        return 0
+    return MATE_SCORE if outcome.winner == perspective else -MATE_SCORE
+
 
 def analyze_pgn(pgn, depth, max_plies, multipv=3):
+    if not isinstance(pgn, str) or not pgn.strip():
+        raise ValueError("PGN must be a non-empty text string.")
+
     game = chess.pgn.read_game(io.StringIO(pgn))
     if game is None:
-        raise ValueError("Could not read PGN.")
+        raise ValueError("Could not read PGN. Check that the supplied text contains a valid game.")
     if game.errors:
-        raise ValueError(f"PGN errors: {game.errors}")
+        raise ValueError(f"PGN contains errors: {game.errors}")
 
     board = game.board()
     moves = []
     losses = {"White": [], "Black": []}
+    mainline = list(game.mainline_moves())
 
-    for ply, move in enumerate(game.mainline_moves()):
-        if ply >= max_plies or board.is_game_over():
+    for ply, move in enumerate(mainline):
+        if ply >= max_plies or board.is_game_over(claim_draw=False):
             break
         if move not in board.legal_moves:
             raise ValueError(f"Illegal move at ply {ply + 1}.")
@@ -32,16 +48,32 @@ def analyze_pgn(pgn, depth, max_plies, multipv=3):
 
         before = analyze_board(board, depth, multipv)
         if not before:
-            break
+            raise RuntimeError(
+                f"Stockfish returned no analysis for {player}'s move {move_number} ({san})."
+            )
 
         best = before[0]
         best_score = score_cp(best["score"], mover)
+        if best_score is None:
+            raise RuntimeError("Stockfish did not provide a usable evaluation.")
 
         board.push(move)
         fen_after = board.fen()
-        after = analyze_board(board, depth, 1)
+        terminal_score = _terminal_score(board, mover)
 
-        played_score = score_cp(after[0]["score"], mover) if after else best_score
+        if terminal_score is not None:
+            played_score = terminal_score
+            after = []
+        else:
+            after = analyze_board(board, depth, 1)
+            if not after:
+                raise RuntimeError(
+                    f"Stockfish returned no analysis after {player}'s move {move_number} ({san})."
+                )
+            played_score = score_cp(after[0]["score"], mover)
+            if played_score is None:
+                raise RuntimeError("Stockfish did not provide a usable post-move evaluation.")
+
         loss = max(0, best_score - played_score)
         losses[player].append(loss)
         is_engine_best = move.uci() == best["best_move_uci"]
@@ -68,6 +100,7 @@ def analyze_pgn(pgn, depth, max_plies, multipv=3):
             "depth": depth,
         })
 
+    analyzed_all_moves = len(moves) == len(mainline)
     return {
         "game": {
             "white": game.headers.get("White", "Unknown"),
@@ -80,6 +113,8 @@ def analyze_pgn(pgn, depth, max_plies, multipv=3):
         },
         "moves": moves,
         "total_plies": len(moves),
+        "plies_in_pgn": len(mainline),
+        "truncated": not analyzed_all_moves,
         "accuracy": {
             "white": estimate_accuracy(losses["White"]),
             "black": estimate_accuracy(losses["Black"]),
