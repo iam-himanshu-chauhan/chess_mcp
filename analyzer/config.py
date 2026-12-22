@@ -1,5 +1,6 @@
 import os
 import shutil
+from pathlib import Path
 
 
 def _read_int(name, default):
@@ -30,6 +31,13 @@ if MAX_PLIES < 1:
 if not 1 <= MULTIPV <= 10:
     raise RuntimeError("CHESSCOACH_MULTIPV must be between 1 and 10.")
 
-# run.py replaces this with the generated Quick Tunnel hostname.
-# The local default avoids accidentally trusting a stale tunnel hostname.
-CLOUDFLARE_HOST = os.getenv("CLOUDFLARE_HOST", "127.0.0.1")
+# A separately running tunnel publishes its hostname here. An explicit
+# environment variable takes precedence; otherwise local-only mode is used.
+HOST_FILE = Path(__file__).resolve().parent.parent / ".cloudflare-host"
+CLOUDFLARE_HOST = os.getenv("CLOUDFLARE_HOST")
+if not CLOUDFLARE_HOST:
+    try:
+        CLOUDFLARE_HOST = HOST_FILE.read_text(encoding="utf-8").strip()
+    except FileNotFoundError:
+        CLOUDFLARE_HOST = ""
+CLOUDFLARE_HOST = CLOUDFLARE_HOST or "127.0.0.1"
