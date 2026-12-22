@@ -4,16 +4,48 @@ import os
 import queue
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import threading
+import time
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 LOCAL_URL = "http://127.0.0.1:8000"
+LOCAL_HOST = "127.0.0.1"
+LOCAL_PORT = 8000
 TUNNEL_URL_PATTERN = re.compile(
     r"https://([a-z0-9-]+\.trycloudflare\.com)", re.IGNORECASE
 )
+
+
+def wait_for_server(process, timeout=30):
+    """Wait until the MCP server accepts local TCP connections."""
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if process.poll() is not None:
+            raise SystemExit("ChessCoach exited while starting. Check the server output above.")
+        try:
+            with socket.create_connection((LOCAL_HOST, LOCAL_PORT), timeout=0.5):
+                return
+        except OSError:
+            time.sleep(0.25)
+    raise SystemExit("Timed out waiting for ChessCoach to start on port 8000.")
+
+
+def print_connection_box(public_url):
+    """Print the public MCP endpoint in a visible terminal banner."""
+    lines = [
+        "CHESSCOACH IS READY",
+        f"MCP URL: {public_url}/mcp",
+        "Keep this terminal running while using ChessCoach.",
+    ]
+    width = max(map(len, lines)) + 4
+    print("\\n+" + "-" * width + "+", flush=True)
+    for line in lines:
+        print(f"|  {line:<{width - 4}}  |", flush=True)
+    print("+" + "-" * width + "+\\n", flush=True)
 
 
 def main():
@@ -78,6 +110,9 @@ def main():
             cwd=ROOT,
             env=env,
         )
+        wait_for_server(server)
+        print_connection_box(public_url)
+
         server_code = server.wait()
         if server_code:
             raise SystemExit(server_code)
