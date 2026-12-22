@@ -15,7 +15,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 HOST_FILE = ROOT / ".cloudflare-host"
 LOCAL_URL = "http://127.0.0.1:8000"
-URL_PATTERN = re.compile(r"https://([a-z0-9-]+\\.trycloudflare\\.com)", re.IGNORECASE)
+URL_PATTERN = re.compile(r"https://([a-z0-9-]+\.trycloudflare\.com)", re.IGNORECASE)
 
 
 def main():
@@ -56,13 +56,13 @@ def main():
             raise SystemExit("Timed out waiting for the Cloudflare tunnel URL.")
 
         HOST_FILE.write_text(hostname, encoding="utf-8")
-        print(f"\\nTunnel ready: https://{hostname}/mcp", flush=True)
+        print(f"\nTunnel ready: https://{hostname}/mcp", flush=True)
         print("Keep this terminal running. Restart server.py freely; the URL stays the same.", flush=True)
         process.wait()
         if process.returncode:
             raise SystemExit(process.returncode)
     except KeyboardInterrupt:
-        print("\\nStopping Cloudflare Tunnel...", flush=True)
+        print("\nStopping Cloudflare Tunnel...", flush=True)
     finally:
         if process.poll() is None:
             process.terminate()
