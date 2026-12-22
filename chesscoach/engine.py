@@ -61,12 +61,14 @@ def format_pv(board, pv):
 
 
 def analyze_board(board, depth, multipv=MULTIPV):
-    engine = get_engine()
-    infos = engine.analyse(
-        board,
-        chess.engine.Limit(depth=depth),
-        multipv=max(1, min(int(multipv), 10)),
-    )
+    with _engine_lock:
+        engine = get_engine()
+        infos = engine.analyse(
+            board,
+            chess.engine.Limit(depth=depth),
+            multipv=max(1, min(int(multipv), 10)),
+        )
+
     if isinstance(infos, dict):
         infos = [infos]
 
