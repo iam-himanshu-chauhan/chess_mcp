@@ -6,23 +6,49 @@ import requests
 HEADERS = {"User-Agent": "ChessCoach/1.0 (personal chess analysis)"}
 
 
+def normalize_lichess_game_id(game_id):
+    """Accept an 8/12-character Lichess ID or a full lichess.org game URL."""
+    value = game_id.strip()
+    if not value:
+        raise ValueError("Provide a Lichess game ID or game URL.")
+
+    # Extract the game identifier from URLs such as:
+    # https://lichess.org/game/7bA3aOSt6Fpp or https://lichess.org/7bA3aOSt6Fpp/white
+    if "://" in value:
+        parsed = urlparse(value)
+        if parsed.hostname not in {"lichess.org", "www.lichess.org"}:
+            raise ValueError("Pass a Lichess game ID or a URL from lichess.org.")
+        parts = [part for part in parsed.path.split("/") if part]
+        if parts and parts[0] == "game":
+            parts = parts[1:]
+        if not parts:
+            raise ValueError("Could not find a game ID in that Lichess URL.")
+        value = parts[0]
+
+    # Lichess URLs may contain the 12-character full ID; the export API
+    # expects the canonical first 8 characters.
+    if not re.fullmatch(r"[a-zA-Z0-9]{8}(?:[a-zA-Z0-9]{4})?", value):
+        raise ValueError(
+            "Invalid Lichess game ID. Use an 8-character ID or a full Lichess game URL."
+        )
+    return value[:8]
+
+
 def fetch_lichess_pgn(game_id):
-    game_id = game_id.strip()
-    if not re.fullmatch(r"[a-zA-Z0-9]{8}", game_id):
-        raise ValueError("Invalid Lichess game ID.")
+    game_id = normalize_lichess_game_id(game_id)
     response = requests.get(
         f"https://lichess.org/game/export/{game_id}",
         headers={**HEADERS, "Accept": "application/x-chess-pgn"},
         timeout=30,
     )
     if response.status_code == 404:
-        raise ValueError("Lichess game not found.")
+        raise ValueError("Lichess game not found. Check that the game is public and the URL is correct.")
     if response.status_code == 429:
         raise RuntimeError("Lichess rate limit reached. Try again later.")
     response.raise_for_status()
     pgn = response.text.strip()
     if not pgn or "[Event " not in pgn:
-        raise ValueError("Invalid PGN returned by Lichess.")
+        raise ValueError("Lichess did not return a valid PGN for this game.")
     return pgn
 
 
