@@ -97,7 +97,7 @@ def analyze_lichess_game(game_id: str, depth: int = DEFAULT_DEPTH,
 
 @mcp.tool()
 def analyze_chesscom_game(game_url: str, username: str,
-                          depth: int = DEFAULT_DEPTH, multipv: int = 3) -> str:
+                          depth: int = DEFAULT_DEPTH, multipv: int = MULTIPV) -> str:
     """Fetch a public Chess.com game from a player's archive using its URL and username."""
     validate_depth(depth)
     validate_multipv(multipv)
@@ -106,7 +106,7 @@ def analyze_chesscom_game(game_url: str, username: str,
 
 @mcp.tool()
 def analyze_position(fen: str, depth: int = DEFAULT_DEPTH,
-                     multipv: int = 3) -> str:
+                     multipv: int = MULTIPV) -> str:
     """Analyze a FEN position and return the requested number of principal variations."""
     validate_depth(depth)
     validate_multipv(multipv)
