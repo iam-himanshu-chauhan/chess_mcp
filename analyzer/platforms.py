@@ -126,6 +126,9 @@ def fetch_chesscom_pgn(game_url, username):
         except (ValueError, AttributeError) as exc:
             raise RuntimeError("Chess.com returned an invalid game archive.") from exc
 
+        if not isinstance(games, list):
+            raise RuntimeError("Chess.com returned an unexpected game archive format.")
+
         for game in games:
             if not isinstance(game, dict):
                 continue
