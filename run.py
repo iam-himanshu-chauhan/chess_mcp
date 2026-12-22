@@ -1,10 +1,8 @@
-"""Start the Cloudflare tunnel and ChessCoach together for normal use.
+"""Start ChessCoach with one command and reload the MCP server on code changes.
 
-For development, run tunnel.py once in one terminal and server.py in another.
-You can then restart server.py without changing the public tunnel URL.
+The Cloudflare Quick Tunnel stays alive while server.py is restarted.
 """
 
-import os
 import socket
 import subprocess
 import sys
@@ -15,35 +13,60 @@ ROOT = Path(__file__).resolve().parent
 HOST_FILE = ROOT / ".cloudflare-host"
 LOCAL_HOST = "127.0.0.1"
 LOCAL_PORT = 8000
+WATCH_INTERVAL = 1.0
+IGNORED_DIRS = {".git", ".venv", "venv", "__pycache__"}
+
+
+def source_snapshot():
+    """Return modification times for project Python files."""
+    snapshot = {}
+    for path in ROOT.rglob("*.py"):
+        if any(part in IGNORED_DIRS for part in path.relative_to(ROOT).parts):
+            continue
+        try:
+            snapshot[str(path)] = path.stat().st_mtime_ns
+        except FileNotFoundError:
+            pass
+    return snapshot
 
 
 def wait_for_tunnel(process, timeout=65):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise SystemExit("Cloudflare tunnel process exited during startup.")
+            raise RuntimeError("Cloudflare tunnel exited during startup.")
         if HOST_FILE.exists():
             hostname = HOST_FILE.read_text(encoding="utf-8").strip()
             if hostname:
                 return hostname
         time.sleep(0.25)
-    raise SystemExit("Timed out waiting for Cloudflare to create a tunnel.")
+    raise RuntimeError("Timed out waiting for Cloudflare to create a tunnel.")
 
 
 def wait_for_server(process, timeout=30):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise SystemExit("ChessCoach exited while starting; check its output.")
+            raise RuntimeError("ChessCoach exited while starting; check its output.")
         try:
             with socket.create_connection((LOCAL_HOST, LOCAL_PORT), timeout=0.5):
                 time.sleep(0.2)
                 if process.poll() is not None:
-                    raise SystemExit("ChessCoach failed to claim port 8000.")
+                    raise RuntimeError("ChessCoach failed to claim port 8000.")
                 return
         except OSError:
             time.sleep(0.25)
-    raise SystemExit("Timed out waiting for ChessCoach on port 8000.")
+    raise RuntimeError("Timed out waiting for ChessCoach on port 8000.")
+
+
+def stop_process(process):
+    if process is not None and process.poll() is None:
+        process.terminate()
+        try:
+            process.wait(timeout=10)
+        except subprocess.TimeoutExpired:
+            process.kill()
+            process.wait()
 
 
 def main():
@@ -51,33 +74,43 @@ def main():
     server = None
     try:
         hostname = wait_for_tunnel(tunnel)
-        print(f"\\nMCP URL: https://{hostname}/mcp", flush=True)
+        print(f"\nMCP URL: https://{hostname}/mcp", flush=True)
+        print("Watching Python files. Save a change to restart the MCP server; the tunnel stays up.", flush=True)
+
+        snapshot = source_snapshot()
         server = subprocess.Popen([sys.executable, str(ROOT / "server.py")], cwd=ROOT)
         wait_for_server(server)
 
-        while server.poll() is None:
+        while True:
             if tunnel.poll() is not None:
-                raise SystemExit("Cloudflare tunnel stopped. Restart python run.py.")
-            time.sleep(0.5)
-        if server.returncode:
-            raise SystemExit(server.returncode)
+                raise RuntimeError("Cloudflare tunnel stopped. Restart python run.py.")
+            if server.poll() is not None:
+                raise RuntimeError(
+                    f"ChessCoach stopped with exit code {server.returncode}. "
+                    "Fix the error and restart python run.py."
+                )
+
+            time.sleep(WATCH_INTERVAL)
+            current = source_snapshot()
+            if current != snapshot:
+                print("\nPython changes detected. Restarting MCP server...", flush=True)
+                stop_process(server)
+                snapshot = current
+                server = subprocess.Popen(
+                    [sys.executable, str(ROOT / "server.py")], cwd=ROOT
+                )
+                wait_for_server(server)
+                print("ChessCoach restarted. Cloudflare URL is unchanged.", flush=True)
+
     except KeyboardInterrupt:
-        print("\\nShutting down ChessCoach...", flush=True)
+        print("\nShutting down ChessCoach...", flush=True)
+    except RuntimeError as error:
+        print(f"\nError: {error}", file=sys.stderr, flush=True)
+        raise SystemExit(1)
     finally:
-        if server is not None and server.poll() is None:
-            server.terminate()
-            try:
-                server.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                server.kill()
-                server.wait()
-        if tunnel.poll() is None:
-            tunnel.terminate()
-            try:
-                tunnel.wait(timeout=10)
-            except subprocess.TimeoutExpired:
-                tunnel.kill()
-                tunnel.wait()
+        stop_process(server)
+        stop_process(tunnel)
+        HOST_FILE.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":
