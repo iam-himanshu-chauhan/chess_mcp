@@ -64,9 +64,15 @@ mcp = MCPServer(
 
 
 def validate_depth(depth):
-    if not 8 <= depth <= MAX_DEPTH:
-        raise ValueError(f"Depth must be between 8 and {MAX_DEPTH}.")
+    if isinstance(depth, bool) or not isinstance(depth, int) or not 8 <= depth <= MAX_DEPTH:
+        raise ValueError(f"Depth must be an integer between 8 and {MAX_DEPTH}.")
     return depth
+
+
+def validate_multipv(multipv):
+    if isinstance(multipv, bool) or not isinstance(multipv, int) or not 1 <= multipv <= 10:
+        raise ValueError("multipv must be an integer between 1 and 10.")
+    return multipv
 
 
 @mcp.tool()
@@ -74,10 +80,9 @@ def analyze_game(pgn: str, depth: int = DEFAULT_DEPTH,
                  max_plies: int = MAX_PLIES, multipv: int = 3) -> str:
     """Analyze a PGN with move classifications, estimated accuracy and multiple candidate lines."""
     validate_depth(depth)
-    if not 1 <= max_plies <= MAX_PLIES:
-        raise ValueError(f"max_plies must be between 1 and {MAX_PLIES}.")
-    if not 1 <= multipv <= 10:
-        raise ValueError("multipv must be between 1 and 10.")
+    if isinstance(max_plies, bool) or not isinstance(max_plies, int) or not 1 <= max_plies <= MAX_PLIES:
+        raise ValueError(f"max_plies must be an integer between 1 and {MAX_PLIES}.")
+    validate_multipv(multipv)
     return json.dumps(analyze_pgn(pgn, depth, max_plies, multipv), indent=2)
 
 
@@ -86,6 +91,7 @@ def analyze_lichess_game(game_id: str, depth: int = DEFAULT_DEPTH,
                          multipv: int = 3) -> str:
     """Fetch and analyze a public Lichess game using its 8/12-character ID or full game URL."""
     validate_depth(depth)
+    validate_multipv(multipv)
     return analyze_game(fetch_lichess_pgn(game_id), depth, MAX_PLIES, multipv)
 
 
@@ -94,6 +100,7 @@ def analyze_chesscom_game(game_url: str, username: str,
                           depth: int = DEFAULT_DEPTH, multipv: int = 3) -> str:
     """Fetch a public Chess.com game from a player's archive using its URL and username."""
     validate_depth(depth)
+    validate_multipv(multipv)
     return analyze_game(fetch_chesscom_pgn(game_url, username), depth, MAX_PLIES, multipv)
 
 
@@ -102,8 +109,7 @@ def analyze_position(fen: str, depth: int = DEFAULT_DEPTH,
                      multipv: int = 3) -> str:
     """Analyze a FEN position and return the requested number of principal variations."""
     validate_depth(depth)
-    if not 1 <= multipv <= 10:
-        raise ValueError("multipv must be between 1 and 10.")
+    validate_multipv(multipv)
     try:
         board = chess.Board(fen)
     except ValueError as exc:
