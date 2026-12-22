@@ -53,11 +53,22 @@ Wait for it to print the MCP URL. Keep this terminal running.
 python server.py
 ```
 
-Now edit your Python files and restart only `server.py`. The tunnel process and public URL remain unchanged. The tunnel hostname is stored in the temporary `.cloudflare-host` file and read by the server at startup.
+Now edit your Python files and restart only `server.py`. **Do not restart `tunnel.py` or use `run.py` for each code change.** The tunnel process and public URL remain unchanged while the MCP server restarts.
 
-If you stop the tunnel, the temporary hostname file is removed. Quick Tunnel URLs are temporary, so a new URL is expected when you start a new tunnel process.
+The tunnel hostname is stored in the temporary `.cloudflare-host` file. `analyzer/config.py` reads it when `server.py` starts, so the tunnel must be running first.
+
+When you finish development, press Ctrl+C in Terminal 2 to stop the MCP server, then press Ctrl+C in Terminal 1 to stop the tunnel. If you stop the tunnel, its temporary hostname file is removed. Quick Tunnel URLs are temporary, so a new URL is expected the next time you start `tunnel.py`.
+
+**Important:** Use either the normal workflow (`python run.py`) or the two-terminal development workflow above. Do not run both at the same time; they use the same local port.
 
 The local server listens on `http://127.0.0.1:8000/mcp`.
+
+### Development troubleshooting
+
+- If the tunnel terminal does not print a URL, check that `cloudflared` is installed and available on PATH.
+- If `server.py` cannot bind to port 8000, stop any other ChessCoach/server process already using that port.
+- If you restart the tunnel, use the newly printed MCP URL in ChatGPT because a Quick Tunnel URL can change.
+- If you only restart `server.py`, keep using the existing MCP URL.
 
 ## MCP tools
 
