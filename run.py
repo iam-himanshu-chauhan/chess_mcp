@@ -42,10 +42,10 @@ def print_connection_box(public_url):
         "Keep this terminal running while using ChessCoach.",
     ]
     width = max(map(len, lines)) + 4
-    print("\\n+" + "-" * width + "+", flush=True)
+    print("\n+" + "-" * width + "+", flush=True)
     for line in lines:
         print(f"|  {line:<{width - 4}}  |", flush=True)
-    print("+" + "-" * width + "+\\n", flush=True)
+    print("+" + "-" * width + "+\n", flush=True)
 
 
 def main():
