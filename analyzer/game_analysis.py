@@ -41,7 +41,6 @@ def analyze_pgn(pgn, depth, max_plies, multipv=3):
         fen_after = board.fen()
         after = analyze_board(board, depth, 1)
 
-        # Convert the post-move score back to the player's perspective.
         played_score = score_cp(after[0]["score"], mover) if after else best_score
         loss = max(0, best_score - played_score)
         losses[player].append(loss)
