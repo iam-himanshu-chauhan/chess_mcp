@@ -5,7 +5,7 @@ A small MCP server that lets ChatGPT use Stockfish to look at chess games and po
 ## What it can do
 
 - Analyze a full PGN.
-- Analyze a public Lichess game using its game ID.
+- Analyze a public Lichess game using its 8/12-character ID or full game URL.
 - Analyze a public Chess.com game using its game URL and the player's Chess.com username.
 - Analyze a position from FEN.
 - Return multiple engine lines (principal variations).
@@ -55,16 +55,24 @@ The local server listens on `http://127.0.0.1:8000`.
 | Tool | What it does |
 | --- | --- |
 | `analyze_game` | Analyze a PGN |
-| `analyze_lichess_game` | Fetch a public Lichess game by ID and analyze it |
+| `analyze_lichess_game` | Fetch a public Lichess game by ID or URL and analyze it |
 | `analyze_chesscom_game` | Fetch a public Chess.com game using its URL and username |
 | `analyze_position` | Analyze a FEN and return multiple principal variations |
 | `get_best_move` | Return the best line for a FEN |
 | `engine_info` | Show the Stockfish executable and engine identity |
 
+## Run regression tests
+
+Run the built-in tests from the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Example prompts
 
 - "Analyze this PGN and explain my biggest mistakes."
-- "Analyze this Lichess game: `ZLEOruL5`."
+- "Analyze this Lichess game: `https://lichess.org/game/ZLEOruL5` (or just `ZLEOruL5`)."
 - "Analyze this Chess.com game URL for username `your_username`."
 - "Give me five candidate lines for this FEN."
 

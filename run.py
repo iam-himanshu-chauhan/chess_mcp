@@ -20,14 +20,27 @@ TUNNEL_URL_PATTERN = re.compile(
 )
 
 
-def wait_for_server(process, timeout=30):
-    """Wait until the MCP server accepts local TCP connections."""
+def wait_for_server(process, tunnel_process, timeout=30):
+    """Wait for the local listener while checking that both child processes stay alive."""
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         if process.poll() is not None:
-            raise SystemExit("ChessCoach exited while starting. Check the server output above.")
+            raise SystemExit(
+                "ChessCoach exited while starting. Port 8000 may already be in use; "
+                "check the server output above."
+            )
+        if tunnel_process.poll() is not None:
+            raise SystemExit("Cloudflare tunnel exited while ChessCoach was starting.")
+
         try:
             with socket.create_connection((LOCAL_HOST, LOCAL_PORT), timeout=0.5):
+                # Give a bind failure a moment to surface if another app owns the port.
+                time.sleep(0.2)
+                if process.poll() is not None:
+                    raise SystemExit(
+                        "ChessCoach could not claim port 8000. Stop the other process "
+                        "using that port and try again."
+                    )
                 return
         except OSError:
             time.sleep(0.25)
@@ -110,12 +123,21 @@ def main():
             cwd=ROOT,
             env=env,
         )
-        wait_for_server(server)
+        wait_for_server(server, tunnel)
         print_connection_box(public_url)
 
-        server_code = server.wait()
-        if server_code:
-            raise SystemExit(server_code)
+        while True:
+            server_code = server.poll()
+            if server_code is not None:
+                if server_code:
+                    raise SystemExit(server_code)
+                break
+            if tunnel.poll() is not None:
+                raise SystemExit(
+                    "Cloudflare tunnel stopped unexpectedly. Restart python run.py "
+                    "to create a new tunnel URL."
+                )
+            time.sleep(0.5)
 
     except KeyboardInterrupt:
         print("\nShutting down ChessCoach...")
@@ -126,6 +148,7 @@ def main():
                 server.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 server.kill()
+                server.wait()
 
         if tunnel.poll() is None:
             tunnel.terminate()
@@ -133,6 +156,7 @@ def main():
                 tunnel.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 tunnel.kill()
+                tunnel.wait()
 
 
 if __name__ == "__main__":
