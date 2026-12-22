@@ -7,7 +7,7 @@ from .engine import analyze_board, score_cp, format_score
 from .grading import classify_move, estimate_accuracy
 
 
-def analyze_pgn(pgn, depth, max_plies):
+def analyze_pgn(pgn, depth, max_plies, multipv=3):
     game = chess.pgn.read_game(io.StringIO(pgn))
     if game is None:
         raise ValueError("Could not read PGN.")
@@ -30,7 +30,7 @@ def analyze_pgn(pgn, depth, max_plies):
         san = board.san(move)
         fen_before = board.fen()
 
-        before = analyze_board(board, depth)
+        before = analyze_board(board, depth, multipv)
         if not before:
             break
 
@@ -39,12 +39,13 @@ def analyze_pgn(pgn, depth, max_plies):
 
         board.push(move)
         fen_after = board.fen()
-        after = analyze_board(board, depth)
+        after = analyze_board(board, depth, 1)
 
-        # Engine scores are converted to the original mover's point of view.
+        # Convert the post-move score back to the player's perspective.
         played_score = score_cp(after[0]["score"], mover) if after else best_score
         loss = max(0, best_score - played_score)
         losses[player].append(loss)
+        is_engine_best = move.uci() == best["best_move_uci"]
 
         moves.append({
             "ply": ply + 1,
@@ -52,7 +53,7 @@ def analyze_pgn(pgn, depth, max_plies):
             "player": player,
             "played": san,
             "played_uci": move.uci(),
-            "classification": classify_move(loss, move == best["score"].__class__ and False),
+            "classification": classify_move(loss, is_engine_best),
             "centipawn_loss": round(loss / 100, 2),
             "best_move": best["best_move"],
             "best_line": best["pv"],
@@ -76,6 +77,7 @@ def analyze_pgn(pgn, depth, max_plies):
             "event": game.headers.get("Event", "Unknown"),
             "opening": game.headers.get("Opening", "Unknown"),
             "depth": depth,
+            "multipv": multipv,
         },
         "moves": moves,
         "total_plies": len(moves),
