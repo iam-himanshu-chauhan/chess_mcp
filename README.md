@@ -15,30 +15,40 @@ Accuracy is an approximation based on engine centipawn loss. It is **not** Chess
 
 ## Setup
 
-You need Python 3.11+ and Stockfish installed.
+You need Python 3.11+, Stockfish, and `cloudflared` installed.
 
-Install dependencies:
+Install Python dependencies:
 
 ```bash
 pip install -r requirements.txt
 ```
 
-Make sure the `stockfish` executable is on PATH, or set `STOCKFISH_PATH` to its full path.
+Make sure the `stockfish` executable and `cloudflared` are both on PATH. Or set `STOCKFISH_PATH` to the full path of your Stockfish executable.
 
-Run the server:
+## Run everything
+
+Just run:
 
 ```bash
-python server.py
+python run.py
 ```
 
-The MCP server listens on `http://127.0.0.1:8000/mcp`.
+That's it. `run.py` will:
 
-For a temporary public tunnel, run `tunnel.bat` in another terminal. A trycloudflare hostname changes between runs, so set `CLOUDFLARE_HOST` to the current hostname before starting the MCP server. Example in Windows CMD:
+1. Start a Cloudflare Quick Tunnel pointing at the local MCP server.
+2. Read the generated `trycloudflare.com` hostname from cloudflared's output.
+3. Pass that hostname to ChessCoach automatically.
+4. Start the MCP server with the matching allowed-host and origin settings.
 
-```bat
-set CLOUDFLARE_HOST=your-host.trycloudflare.com
-python server.py
+No copying the tunnel URL into the code or environment every time. Keep this terminal open while using ChessCoach. Press Ctrl+C to stop both processes.
+
+The MCP endpoint is:
+
 ```
+https://<generated-hostname>/mcp
+```
+
+The local server listens on `http://127.0.0.1:8000`.
 
 ## MCP tools
 
