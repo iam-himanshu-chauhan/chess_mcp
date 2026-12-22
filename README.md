@@ -61,6 +61,14 @@ The local server listens on `http://127.0.0.1:8000`.
 | `get_best_move` | Return the best line for a FEN |
 | `engine_info` | Show the Stockfish executable and engine identity |
 
+## Run regression tests
+
+Run the built-in tests from the repository root:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Example prompts
 
 - "Analyze this PGN and explain my biggest mistakes."
