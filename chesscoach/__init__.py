@@ -1,1 +1,0 @@
-"""ChessCoach analysis package."""
