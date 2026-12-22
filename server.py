@@ -84,7 +84,7 @@ def analyze_game(pgn: str, depth: int = DEFAULT_DEPTH,
 @mcp.tool()
 def analyze_lichess_game(game_id: str, depth: int = DEFAULT_DEPTH,
                          multipv: int = 3) -> str:
-    """Fetch and analyze a public Lichess game by its 8-character game ID."""
+    """Fetch and analyze a public Lichess game using its 8/12-character ID or full game URL."""
     validate_depth(depth)
     return analyze_game(fetch_lichess_pgn(game_id), depth, MAX_PLIES, multipv)
 
