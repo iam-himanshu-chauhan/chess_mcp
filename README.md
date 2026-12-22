@@ -19,36 +19,56 @@ You need Python 3.11+, Stockfish, and `cloudflared` installed.
 
 Install Python dependencies:
 
-```bash
+```powershell
 pip install -r requirements.txt
 ```
 
 Make sure the `stockfish` executable and `cloudflared` are both on PATH. Or set `STOCKFISH_PATH` to the full path of your Stockfish executable.
 
-## Run everything
+## Run normally
 
-Just run:
+Start both services with:
 
-```bash
+```powershell
 python run.py
 ```
 
-That's it. `run.py` will:
+This starts the Cloudflare Quick Tunnel and MCP server together. Keep the terminal open while using ChessCoach. Press Ctrl+C to stop both.
 
-1. Start a Cloudflare Quick Tunnel pointing at the local MCP server.
-2. Read the generated `trycloudflare.com` hostname from cloudflared's output.
-3. Pass that hostname to ChessCoach automatically.
-4. Start the MCP server with the matching allowed-host and origin settings.
+## Development: keep the tunnel alive
 
-No copying the tunnel URL into the code or environment every time. Keep this terminal open while using ChessCoach. Press Ctrl+C to stop both processes.
+You no longer need to recreate the Quick Tunnel after every Python code change.
 
-The MCP endpoint is:
+**Terminal 1 — start the tunnel once:**
 
-```
-https://<generated-hostname>/mcp
+```powershell
+python tunnel.py
 ```
 
-The local server listens on `http://127.0.0.1:8000`.
+Wait for it to print the MCP URL. Keep this terminal running.
+
+**Terminal 2 — start or restart the MCP server:**
+
+```powershell
+python server.py
+```
+
+Now edit your Python files and restart only `server.py`. **Do not restart `tunnel.py` or use `run.py` for each code change.** The tunnel process and public URL remain unchanged while the MCP server restarts.
+
+The tunnel hostname is stored in the temporary `.cloudflare-host` file. `analyzer/config.py` reads it when `server.py` starts, so the tunnel must be running first.
+
+When you finish development, press Ctrl+C in Terminal 2 to stop the MCP server, then press Ctrl+C in Terminal 1 to stop the tunnel. If you stop the tunnel, its temporary hostname file is removed. Quick Tunnel URLs are temporary, so a new URL is expected the next time you start `tunnel.py`.
+
+**Important:** Use either the normal workflow (`python run.py`) or the two-terminal development workflow above. Do not run both at the same time; they use the same local port.
+
+The local server listens on `http://127.0.0.1:8000/mcp`.
+
+### Development troubleshooting
+
+- If the tunnel terminal does not print a URL, check that `cloudflared` is installed and available on PATH.
+- If `server.py` cannot bind to port 8000, stop any other ChessCoach/server process already using that port.
+- If you restart the tunnel, use the newly printed MCP URL in ChatGPT because a Quick Tunnel URL can change.
+- If you only restart `server.py`, keep using the existing MCP URL.
 
 ## MCP tools
 
@@ -57,15 +77,13 @@ The local server listens on `http://127.0.0.1:8000`.
 | `analyze_game` | Analyze a PGN |
 | `analyze_lichess_game` | Fetch a public Lichess game by ID or URL and analyze it |
 | `analyze_chesscom_game` | Fetch a public Chess.com game using its URL and username |
-| `analyze_position` | Analyze a FEN and return multiple principal variations |
+| `analyze_position` | Analyze a FEN position and return multiple principal variations |
 | `get_best_move` | Return the best line for a FEN |
 | `engine_info` | Show the Stockfish executable and engine identity |
 
 ## Run regression tests
 
-Run the built-in tests from the repository root:
-
-```bash
+```powershell
 python -m unittest discover -s tests -v
 ```
 

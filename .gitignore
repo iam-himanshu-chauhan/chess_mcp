@@ -1,0 +1,5 @@
+.cloudflare-host
+__pycache__/
+*.py[cod]
+.venv/
+venv/
