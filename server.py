@@ -4,12 +4,12 @@ import chess
 from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
-from chesscoach.config import (
+from analyzer.config import (
     STOCKFISH_PATH, DEFAULT_DEPTH, MAX_DEPTH, MAX_PLIES, CLOUDFLARE_HOST
 )
-from chesscoach.engine import analyze_board, get_engine
-from chesscoach.game_analysis import analyze_pgn
-from chesscoach.platforms import fetch_lichess_pgn, fetch_chesscom_pgn
+from analyzer.engine import analyze_board, get_engine
+from analyzer.game_analysis import analyze_pgn
+from analyzer.platforms import fetch_lichess_pgn, fetch_chesscom_pgn
 
 mcp = MCPServer(
     "ChessCoach",
