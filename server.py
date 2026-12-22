@@ -5,7 +5,7 @@ from mcp.server import MCPServer
 from mcp.server.transport_security import TransportSecuritySettings
 
 from analyzer.config import (
-    STOCKFISH_PATH, DEFAULT_DEPTH, MAX_DEPTH, MAX_PLIES, CLOUDFLARE_HOST
+    STOCKFISH_PATH, DEFAULT_DEPTH, MAX_DEPTH, MAX_PLIES, MULTIPV, CLOUDFLARE_HOST
 )
 from analyzer.engine import analyze_board, get_engine
 from analyzer.game_analysis import analyze_pgn
@@ -77,7 +77,7 @@ def validate_multipv(multipv):
 
 @mcp.tool()
 def analyze_game(pgn: str, depth: int = DEFAULT_DEPTH,
-                 max_plies: int = MAX_PLIES, multipv: int = 3) -> str:
+                 max_plies: int = MAX_PLIES, multipv: int = MULTIPV) -> str:
     """Analyze a PGN with move classifications, estimated accuracy and multiple candidate lines."""
     validate_depth(depth)
     if isinstance(max_plies, bool) or not isinstance(max_plies, int) or not 1 <= max_plies <= MAX_PLIES:
@@ -88,7 +88,7 @@ def analyze_game(pgn: str, depth: int = DEFAULT_DEPTH,
 
 @mcp.tool()
 def analyze_lichess_game(game_id: str, depth: int = DEFAULT_DEPTH,
-                         multipv: int = 3) -> str:
+                         multipv: int = MULTIPV) -> str:
     """Fetch and analyze a public Lichess game using its 8/12-character ID or full game URL."""
     validate_depth(depth)
     validate_multipv(multipv)
