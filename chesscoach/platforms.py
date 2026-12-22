@@ -26,8 +26,8 @@ def fetch_lichess_pgn(game_id):
     return pgn
 
 
-def fetch_chesscom_pgn(game_url):
-    """Resolve a public Chess.com game URL through its published-data API."""
+def fetch_chesscom_pgn(game_url, username):
+    """Find a public game in a player's Chess.com published game archives."""
     parsed = urlparse(game_url.strip())
     if parsed.scheme not in ("http", "https") or parsed.netloc.lower() not in {
         "chess.com", "www.chess.com"
@@ -36,34 +36,33 @@ def fetch_chesscom_pgn(game_url):
 
     match = re.search(r"/game/(?:live|daily)/([a-z0-9-]+)", parsed.path, re.I)
     if not match:
-        raise ValueError("Could not identify a Chess.com game URL.")
+        raise ValueError("Could not identify a Chess.com game ID in that URL.")
+    target_id = match.group(1).lower()
 
-    # Chess.com publishes game archives by username/month. Find the username
-    # in the URL path, then scan that player's archive list for this game.
-    parts = [p for p in parsed.path.split("/") if p]
-    game_index = next((i for i, p in enumerate(parts) if p.lower() == "game"), None)
-    if game_index is None or game_index == 0:
-        raise ValueError("Chess.com URL must include the player's profile path.")
-    username = parts[game_index - 1]
+    username = username.strip()
+    if not username:
+        raise ValueError("Chess.com username is required to look up its public archives.")
+
     archives_url = f"https://api.chess.com/pub/player/{username}/games/archives"
     archives_response = requests.get(archives_url, headers=HEADERS, timeout=30)
+    if archives_response.status_code == 404:
+        raise ValueError("Chess.com player not found.")
     archives_response.raise_for_status()
     archives = archives_response.json().get("archives", [])
 
-    target = game_url.rstrip("/")
     for archive_url in reversed(archives):
         response = requests.get(archive_url, headers=HEADERS, timeout=30)
         if response.status_code == 429:
             raise RuntimeError("Chess.com rate limit reached. Try again later.")
         response.raise_for_status()
         for game in response.json().get("games", []):
-            urls = {str(game.get("url", "")).rstrip("/"),
-                    str(game.get(" pgn_url", "")).rstrip("/")}
-            if target in urls or any(target.endswith("/" + u.split("/")[-1]) for u in urls if u):
+            game_url_path = urlparse(game.get("url", "")).path.rstrip("/")
+            game_match = re.search(r"/game/(?:live|daily)/([a-z0-9-]+)", game_url_path, re.I)
+            if game_match and game_match.group(1).lower() == target_id:
                 pgn = game.get("pgn")
                 if pgn:
                     return pgn
     raise ValueError(
-        "Game not found in the player's public Chess.com archives. "
-        "You can also pass its PGN to analyze_game."
+        "Game not found in that player's public Chess.com archives. "
+        "Check the username/game URL, or pass the PGN to analyze_game."
     )
