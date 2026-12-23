@@ -25,50 +25,28 @@ pip install -r requirements.txt
 
 Make sure the `stockfish` executable and `cloudflared` are both on PATH. Or set `STOCKFISH_PATH` to the full path of your Stockfish executable.
 
-## Run normally
+## Run
 
-Start both services with:
+Use one command for both normal use and development:
 
 ```powershell
 python run.py
 ```
 
-This starts the Cloudflare Quick Tunnel and MCP server together. Keep the terminal open while using ChessCoach. Press Ctrl+C to stop both.
+This starts the Cloudflare Quick Tunnel and MCP server together. It prints your MCP URL, then watches project Python files. Whenever you save a Python file, it automatically restarts **only the MCP server**; the Cloudflare tunnel stays running and the public URL does not change.
 
-## Development: keep the tunnel alive
+Keep the terminal open while using ChessCoach. Press Ctrl+C to stop both the server and tunnel.
 
-You no longer need to recreate the Quick Tunnel after every Python code change.
-
-**Terminal 1 — start the tunnel once:**
-
-```powershell
-python tunnel.py
-```
-
-Wait for it to print the MCP URL. Keep this terminal running.
-
-**Terminal 2 — start or restart the MCP server:**
-
-```powershell
-python server.py
-```
-
-Now edit your Python files and restart only `server.py`. **Do not restart `tunnel.py` or use `run.py` for each code change.** The tunnel process and public URL remain unchanged while the MCP server restarts.
-
-The tunnel hostname is stored in the temporary `.cloudflare-host` file. `analyzer/config.py` reads it when `server.py` starts, so the tunnel must be running first.
-
-When you finish development, press Ctrl+C in Terminal 2 to stop the MCP server, then press Ctrl+C in Terminal 1 to stop the tunnel. If you stop the tunnel, its temporary hostname file is removed. Quick Tunnel URLs are temporary, so a new URL is expected the next time you start `tunnel.py`.
-
-**Important:** Use either the normal workflow (`python run.py`) or the two-terminal development workflow above. Do not run both at the same time; they use the same local port.
+If you edit `run.py` itself, restart `python run.py` manually because the watcher is running inside that process.
 
 The local server listens on `http://127.0.0.1:8000/mcp`.
 
-### Development troubleshooting
+### Troubleshooting
 
-- If the tunnel terminal does not print a URL, check that `cloudflared` is installed and available on PATH.
-- If `server.py` cannot bind to port 8000, stop any other ChessCoach/server process already using that port.
-- If you restart the tunnel, use the newly printed MCP URL in ChatGPT because a Quick Tunnel URL can change.
-- If you only restart `server.py`, keep using the existing MCP URL.
+- If no tunnel URL appears, check that `cloudflared` is installed and available on PATH.
+- If the server cannot bind to port 8000, stop any other process already using that port.
+- If the tunnel itself stops, restart `python run.py`; a new Quick Tunnel URL may be generated.
+- If the MCP server fails after a code change, the terminal shows its error. Fix the issue and restart `python run.py`.
 
 ## MCP tools
 
